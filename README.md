@@ -21,6 +21,19 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## Pembayaran QRIS dan E-Wallet via Midtrans
+
+POS menerima tunai, QRIS universal, GoPay, dan ShopeePay. QRIS dan GoPay memakai Midtrans Core API; ShopeePay memakai Snap yang dibatasi hanya ke channel ShopeePay. DANA dan aplikasi pembayaran lain dapat memindai QRIS universal. Untuk pengujian:
+
+1. Isi `MIDTRANS_SERVER_KEY` di `.env` dengan Server Key Sandbox yang memiliki izin **Core API: Write** dan **Snap Checkout: Write**.
+2. Pastikan `MIDTRANS_IS_PRODUCTION=false`.
+3. Pastikan channel QRIS, GoPay, dan ShopeePay aktif pada akun Midtrans, lalu atur Payment Notification URL ke `https://<domain-aplikasi>/midtrans/notification`.
+4. Untuk pengujian lokal, gunakan tunnel HTTPS yang dapat diakses publik; Midtrans tidak dapat mengirim webhook ke `localhost`.
+
+QRIS dan GoPay menampilkan QR di halaman status transaksi; GoPay juga menyediakan deeplink. ShopeePay mengarahkan pelanggan ke Snap Checkout khusus ShopeePay. Selama pembayaran pending, stok fisik tidak dikurangi, tetapi jumlah pesanan ditahan agar tidak terjual ke transaksi lain. Stok baru dikurangi setelah webhook bertanda tangan valid mengonfirmasi pembayaran; jika pembayaran gagal atau kedaluwarsa, penahanan dilepas tanpa mengubah stok fisik.
+
+Untuk database MySQL lama yang sebelumnya diimpor dari dump, backup database lalu jalankan migrasi kolom dan metode baru: `php artisan migrate --path=database/migrations/2026_12_17_000000_add_wallet_payment_data_to_transactions.php`. Dump SQL terbaru sudah menyertakan perubahan tersebut; jangan jalankan migrasi itu lagi setelah mengimpor dump terbaru.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
