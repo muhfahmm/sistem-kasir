@@ -98,6 +98,9 @@
                             <th class="py-3 px-4">Total</th>
                             <th class="py-3 px-4">Metode</th>
                             <th class="py-3 px-4">Waktu</th>
+                            @if(auth()->user()->role === 'admin')
+                                <th class="py-3 px-4 text-center">Aksi</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -109,12 +112,30 @@
                                 <span class="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold bg-slate-100 text-slate-700 border border-slate-200">
                                     {{ $trx->metode_pembayaran }}
                                 </span>
+                                <span class="block mt-1 text-[10px] uppercase font-bold {{ $trx->status_pembayaran === 'paid' ? 'text-emerald-600' : 'text-amber-600' }}">
+                                    {{ $trx->status_pembayaran }}
+                                </span>
                             </td>
                             <td class="py-3 px-4 text-slate-400">{{ $trx->created_at->diffForHumans() }}</td>
+                            @if(auth()->user()->role === 'admin')
+                                <td class="py-3 px-4 text-center">
+                                    @if(in_array($trx->status_pembayaran, ['pending', 'failed', 'expired'], true))
+                                        <form action="{{ route('transactions.destroy', $trx) }}" method="POST" onsubmit="return confirm('Hapus riwayat transaksi ini? Jika pembayaran pending ternyata sudah berhasil, transaksi tersebut tidak akan tercatat di sistem.')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button type="submit" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all">
+                                                <i class="fa-solid fa-trash"></i> Hapus
+                                            </button>
+                                        </form>
+                                    @else
+                                        <span class="text-[10px] text-slate-400">-</span>
+                                    @endif
+                                </td>
+                            @endif
                         </tr>
                         @empty
                         <tr>
-                            <td colspan="4" class="py-8 text-center text-slate-400">Belum ada transaksi hari ini.</td>
+                            <td colspan="{{ auth()->user()->role === 'admin' ? 5 : 4 }}" class="py-8 text-center text-slate-400">Belum ada transaksi hari ini.</td>
                         </tr>
                         @endforelse
                     </tbody>
