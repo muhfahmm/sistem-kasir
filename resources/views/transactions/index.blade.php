@@ -23,6 +23,9 @@
                         <th class="py-3 px-4">Metode</th>
                         <th class="py-3 px-4">Waktu Transaksi</th>
                         <th class="py-3 px-4 text-center">Cetak</th>
+                        @if(auth()->user()->role === 'admin')
+                            <th class="py-3 px-4 text-center">Hapus</th>
+                        @endif
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -39,17 +42,39 @@
                             <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-slate-100 border border-slate-200 text-slate-700">
                                 {{ $t->metode_pembayaran }}
                             </span>
+                            <span class="block mt-1 text-[10px] font-bold uppercase {{ $t->status_pembayaran === 'paid' ? 'text-emerald-600' : 'text-amber-600' }}">
+                                {{ $t->status_pembayaran }}
+                            </span>
                         </td>
                         <td class="py-3.5 px-4 text-slate-400">{{ $t->created_at->format('d M Y, H:i') }}</td>
                         <td class="py-3.5 px-4 text-center">
-                            <a href="{{ route('pos.receipt', $t->id) }}" target="_blank" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all">
-                                <i class="fa-solid fa-print"></i> Struk
-                            </a>
+                            @if($t->status_pembayaran === 'paid')
+                                <a href="{{ route('pos.receipt', $t->id) }}" target="_blank" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all">
+                                    <i class="fa-solid fa-print"></i> Struk
+                                </a>
+                            @else
+                                <span class="text-[10px] text-slate-400">Belum lunas</span>
+                            @endif
                         </td>
+                        @if(auth()->user()->role === 'admin')
+                            <td class="py-3.5 px-4 text-center">
+                                @if(in_array($t->status_pembayaran, ['pending', 'failed', 'expired'], true))
+                                    <form action="{{ route('transactions.destroy', $t) }}" method="POST" onsubmit="return confirm('Hapus riwayat transaksi ini? Jika pembayaran pending ternyata sudah berhasil, transaksi tersebut tidak akan tercatat di sistem.')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button type="submit" class="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-lg text-xs font-semibold inline-flex items-center gap-1.5 transition-all">
+                                            <i class="fa-solid fa-trash"></i> Hapus
+                                        </button>
+                                    </form>
+                                @else
+                                    <span class="text-[10px] text-slate-400">Tidak tersedia</span>
+                                @endif
+                            </td>
+                        @endif
                     </tr>
                     @empty
                     <tr>
-                        <td colspan="7" class="py-8 text-center text-slate-400">Belum ada riwayat transaksi.</td>
+                        <td colspan="{{ auth()->user()->role === 'admin' ? 8 : 7 }}" class="py-8 text-center text-slate-400">Belum ada riwayat transaksi.</td>
                     </tr>
                     @endforelse
                 </tbody>
