@@ -3,10 +3,15 @@
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\MidtransNotificationController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\PosController;
 use App\Http\Controllers\TransactionController;
+
+Route::post('/midtrans/notification', MidtransNotificationController::class)
+    ->name('midtrans.notification')
+    ->withoutMiddleware(\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class);
 
 // Routes Guest (Login & Register)
 Route::middleware('guest')->group(function () {
@@ -37,8 +42,19 @@ Route::middleware('auth')->group(function () {
     Route::post('/pos/quick-product', [PosController::class, 'quickStoreProduct'])->name('pos.quick-product');
     Route::post('/pos/checkout', [PosController::class, 'store'])->name('pos.checkout');
     Route::get('/pos/receipt/{id}', [PosController::class, 'printReceipt'])->name('pos.receipt');
+    Route::get('/pos/payment/finish', [PosController::class, 'paymentFinish'])
+        ->name('pos.payment.finish-query');
+    Route::get('/pos/payment/{transaction}/qris', [PosController::class, 'qrisImage'])
+        ->whereNumber('transaction')
+        ->name('pos.payment.qris-image');
+    Route::get('/pos/payment/{transaction}', [PosController::class, 'paymentStatus'])
+        ->whereNumber('transaction')
+        ->name('pos.payment.finish');
 
     // Riwayat Transaksi
     Route::get('/transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::delete('/transactions/{transaction}', [TransactionController::class, 'destroy'])
+        ->whereNumber('transaction')
+        ->name('transactions.destroy');
 });
 
