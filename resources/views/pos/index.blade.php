@@ -75,18 +75,21 @@
                 <div class="grid grid-cols-2 gap-2">
                     <div>
                         <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Metode Bayar</label>
-                        <select id="metode_pembayaran" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold focus:border-emerald-500 focus:bg-white transition-all">
+                        <select id="metode_pembayaran" onchange="updatePaymentFields()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-800 font-bold focus:border-emerald-500 focus:bg-white transition-all">
                             <option value="cash">Tunai (Cash)</option>
+                            <option value="qris">QRIS Universal</option>
+                            <option value="gopay">GoPay</option>
+                            <option value="shopeepay">ShopeePay</option>
                         </select>
                     </div>
                     <div>
                         <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1" id="bayar_input_label">Uang Diterima (Rp)</label>
-                        <input type="number" id="bayar_input" oninput="calculateChange()" placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 font-extrabold focus:border-emerald-500 focus:bg-white transition-all">
+                        <input type="number" id="bayar_input" min="0" step="1" oninput="calculateChange()" placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs text-slate-900 font-extrabold focus:border-emerald-500 focus:bg-white transition-all">
                     </div>
                 </div>
 
                 <div class="flex justify-between items-center px-3.5 py-2.5 bg-slate-50 rounded-xl border border-slate-200">
-                    <span class="text-xs text-slate-500 font-medium">Kembalian:</span>
+                    <span id="kembalian_label" class="text-xs text-slate-500 font-medium">Kembalian:</span>
                     <span id="kembalian_display" class="text-sm font-extrabold text-slate-800">Rp 0</span>
                 </div>
             </div>
@@ -209,6 +212,7 @@
 @push('scripts')
 <script>
     let cart = [];
+    let previousPaymentMethod = 'cash';
     const barcodeInput = document.getElementById('barcode_scanner_input');
 
     // Auto focus ke input scanner saat halaman dimuat & periksa scan dari halaman lain
@@ -474,7 +478,7 @@
         if (cart.length === 0) {
             tbody.innerHTML = `<tr><td colspan="4" class="py-8 text-center text-slate-400">Keranjang kosong. Scan barcode produk untuk memulai!</td></tr>`;
             document.getElementById('grand_total_display').innerText = 'Rp 0';
-            calculateChange();
+            updatePaymentFields();
             return;
         }
 
@@ -504,11 +508,52 @@
 
         tbody.innerHTML = html;
         document.getElementById('grand_total_display').innerText = 'Rp ' + total.toLocaleString('id-ID');
+        updatePaymentFields();
+    }
+
+    function updatePaymentFields() {
+        const method = document.getElementById('metode_pembayaran').value;
+        const isOnlinePayment = ['qris', 'gopay', 'shopeepay'].includes(method);
+        const total = Math.round(cart.reduce((sum, item) => sum + (item.harga_jual * item.qty), 0));
+        const bayarInput = document.getElementById('bayar_input');
+        const button = document.getElementById('checkout_btn');
+
+        if (isOnlinePayment) {
+            bayarInput.value = total;
+        } else if (['qris', 'gopay', 'shopeepay'].includes(previousPaymentMethod)) {
+            bayarInput.value = '';
+        }
+
+        bayarInput.readOnly = isOnlinePayment;
+        const paymentLabels = {
+            qris: 'Tagihan QRIS (Rp)',
+            gopay: 'Tagihan GoPay (Rp)',
+            shopeepay: 'Tagihan ShopeePay (Rp)',
+        };
+        const paymentButtons = {
+            qris: '<i class="fa-solid fa-qrcode"></i> Lanjut ke QRIS',
+            gopay: '<i class="fa-solid fa-wallet"></i> Lanjut ke GoPay',
+            shopeepay: '<i class="fa-solid fa-wallet"></i> Lanjut ke ShopeePay',
+        };
+        document.getElementById('bayar_input_label').innerText = paymentLabels[method] || 'Uang Diterima (Rp)';
+        document.getElementById('kembalian_label').innerText = isOnlinePayment ? 'Metode Pembayaran:' : 'Kembalian:';
+        button.innerHTML = paymentButtons[method] || '<i class="fa-solid fa-print"></i> Bayar & Cetak Struk';
+
+        previousPaymentMethod = method;
+        calculateChange();
     }
 
     function calculateChange() {
         const total = cart.reduce((sum, item) => sum + (item.harga_jual * item.qty), 0);
         const bayarInput = document.getElementById('bayar_input');
+
+        if (['qris', 'gopay', 'shopeepay'].includes(document.getElementById('metode_pembayaran').value)) {
+            bayarInput.value = Math.round(total);
+            document.getElementById('kembalian_display').innerText = 'Via Midtrans';
+            document.getElementById('kembalian_display').classList.remove('text-rose-600');
+            document.getElementById('kembalian_display').classList.add('text-slate-800');
+            return;
+        }
 
         const bayar = parseFloat(bayarInput.value) || 0;
         const kembali = bayar - total;
@@ -525,22 +570,20 @@
         }
     }
 
-    function processCheckout() {
+    async function processCheckout() {
         if (cart.length === 0) {
             alert("Keranjang masih kosong!");
             return;
         }
 
         const method = document.getElementById('metode_pembayaran').value;
-        const total = cart.reduce((sum, item) => sum + (item.harga_jual * item.qty), 0);
-        let bayar = parseFloat(document.getElementById('bayar_input').value) || 0;
+        const isOnlinePayment = ['qris', 'gopay', 'shopeepay'].includes(method);
+        const total = Math.round(cart.reduce((sum, item) => sum + (item.harga_jual * item.qty), 0));
+        const bayar = isOnlinePayment
+            ? total
+            : parseInt(document.getElementById('bayar_input').value, 10) || 0;
 
-        if (method === 'qris' || method === 'transfer') {
-            bayar = total;
-            document.getElementById('bayar_input').value = total;
-        }
-
-        if (bayar < total) {
+        if (method === 'cash' && bayar < total) {
             alert("Uang pembayaran belum cukup!");
             return;
         }
@@ -552,28 +595,47 @@
             _token: '{{ csrf_token() }}'
         };
 
-        fetch('/pos/checkout', {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json'
-            },
-            body: JSON.stringify(payload)
-        })
-        .then(res => res.json())
-        .then(data => {
-            if (data.status === 'success') {
-                alert(data.message);
-                window.open(`/pos/receipt/${data.transaction_id}`, '_blank', 'width=400,height=600');
-                clearCart();
-                document.getElementById('bayar_input').value = '';
-                location.reload();
-            } else {
-                alert(data.message || "Gagal memproses transaksi!");
+        const button = document.getElementById('checkout_btn');
+        button.disabled = true;
+
+        try {
+            const response = await fetch('{{ route('pos.checkout') }}', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+            const data = await response.json();
+
+            if (!response.ok || data.status !== 'success') {
+                const validationMessage = data.errors
+                    ? Object.values(data.errors)[0][0]
+                    : null;
+                alert(data.message || validationMessage || "Gagal memproses transaksi!");
+                return;
             }
-        })
-        .catch(err => alert("Terjadi kesalahan saat memproses checkout!"));
+
+            if (isOnlinePayment) {
+                clearCart();
+                window.location.assign(data.payment_url);
+                return;
+            }
+
+            alert(data.message);
+            window.open(`{{ url('/pos/receipt') }}/${data.transaction_id}`, '_blank', 'width=400,height=600');
+            clearCart();
+            document.getElementById('bayar_input').value = '';
+            location.reload();
+        } catch (error) {
+            alert("Terjadi kesalahan saat memproses checkout!");
+        } finally {
+            button.disabled = false;
+        }
     }
+
+    updatePaymentFields();
 </script>
 @endpush
 
